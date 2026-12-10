@@ -1,0 +1,10 @@
+#!/bin/bash
+# 文件放好之后：给程序执行权限，并把它们写东西的目录建出来。
+
+chmod 755 "${TRIM_APPDEST}/misterdownloadmanager" "${TRIM_APPDEST}/mdm-fnos-bridge" 2>/dev/null
+
+# 引擎把列表、设置、种子状态放在应用的 var 目录里，升级也保留。
+# 下载文件去 config/resource 声明的共享目录，用户在「文件管理」里才找得到。
+mkdir -p "${TRIM_PKGVAR}/data" "${TRIM_PKGVAR}/home" 2>/dev/null
+
+exit 0
