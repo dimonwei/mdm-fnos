@@ -1,0 +1,36 @@
+# 统一用 LF。这条不是洁癖：脚本要拿到 WSL 里跑，
+# 一旦被检出成 CRLF，bash 会报 "$'\r': command not found"，
+# 而且报错信息看着像别的问题，很难往行尾符上想。
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.bash  text eol=lf
+*.rs    text eol=lf
+*.py    text eol=lf
+*.mjs   text eol=lf
+*.js    text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.json  text eol=lf
+*.toml  text eol=lf
+*.md    text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.c     text eol=lf
+*.h     text eol=lf
+
+# 没有 cmd 扩展名的 shell 脚本（飞牛包的入口脚本就是这种）
+packaging/fpk/cmd/*  text eol=lf
+packaging/fpk/app/ui/config  text eol=lf
+
+# 二进制：别让 git 去碰行尾
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.fpk   binary
+*.tgz   binary
+*.gz    binary

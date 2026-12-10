@@ -1,0 +1,8 @@
+#!/bin/bash
+# 升级前先停一次，让引擎把列表存盘。
+# 脚本在 /var/apps/{appname}/cmd/ 下，不在 TRIM_APPDEST 里，所以 main 要按脚本自身位置找。
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "${here}/main" ]; then
+    "${here}/main" stop
+fi
+exit 0
