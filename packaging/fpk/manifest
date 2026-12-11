@@ -1,0 +1,20 @@
+appname               = cn.dimonvic.mdm
+version               = 1.6.8
+display_name          = MDM下载器
+desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
+platform              = x86
+source                = thirdparty
+maintainer            = anefzaoui
+maintainer_url        = https://github.com/anefzaoui/misterdownloadmanager
+distributor           = 丁丁同学
+
+os_min_version        = 1.1.3100
+micro_app             = true
+
+desktop_uidir         = ui
+desktop_applaunchname = cn.dimonvic.mdm.Application
+
+ctl_stop              = true
+checkport             = false
+
+changelog             = 列表刷新重做：任务没变化时不再重发整份数据，静止时每次只传 40 字节，千条任务下流量省一万三千倍。大列表启用压缩，省二十多倍。中间层处理一次列表的 CPU 从 7 毫秒降到 0.5 毫秒，页面刷新更跟手。
