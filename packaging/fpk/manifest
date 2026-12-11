@@ -1,0 +1,20 @@
+appname               = cn.dimonvic.mdm
+version               = 1.6.9
+display_name          = MDM下载器
+desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
+platform              = x86
+source                = thirdparty
+maintainer            = anefzaoui
+maintainer_url        = https://github.com/anefzaoui/misterdownloadmanager
+distributor           = 丁丁同学
+
+os_min_version        = 1.1.3100
+micro_app             = true
+
+desktop_uidir         = ui
+desktop_applaunchname = cn.dimonvic.mdm.Application
+
+ctl_stop              = true
+checkport             = false
+
+changelog             = 平板与窄窗口版式修好：原来只有手机与桌面两档断点，768 宽时七列硬挤，文件名只剩六个字、行高 28 像素手指点不中。现在按宽度分三档取列数、按输入方式定行高，平板竖屏的文件名可见宽度从 50 像素回到 248 像素。
