@@ -1,0 +1,44 @@
+--- a/crates/app/src/app.rs
++++ b/crates/app/src/app.rs
+@@ -10564,6 +10564,41 @@
+                     free: self.free_space(),
+                 })
+             }
++            Some("peers") => {
++                let id = cmd.ids.first().copied().unwrap_or(0);
++                let (peers, trackers, error) = match self.items.iter().find(|i| i.id == id) {
++                    None => (Vec::new(), Vec::new(), Some("no such download".to_string())),
++                    Some(item) => {
++                        let details = match item.live.as_ref().map(|l| &*l.dl) {
++                            Some(crate::model::Job::Torrent(run)) => Some(run.details()),
++                            _ => item
++                                .torrent
++                                .as_ref()
++                                .zip(self.torrent_host.get())
++                                .and_then(|(spec, t)| crate::torrents::details_of(&t, &spec.hash)),
++                        };
++                        match details {
++                            Some(d) => (d.peers, d.trackers, None),
++                            None => (Vec::new(), Vec::new(), Some("not a torrent".to_string())),
++                        }
++                    }
++                };
++                line(&ipc::api::PeersAnswer {
++                    id,
++                    peers: peers
++                        .into_iter()
++                        .map(|p| ipc::api::PeerRow {
++                            addr: p.addr,
++                            client: p.client,
++                            fetched: p.fetched,
++                            uploaded: p.uploaded,
++                            kind: p.kind,
++                        })
++                        .collect(),
++                    trackers,
++                    error,
++                })
++            }
+             other => line(&ErrorAnswer {
+                 error: format!("unknown query {other:?}"),
+                 code: None,

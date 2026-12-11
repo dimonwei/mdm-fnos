@@ -1,0 +1,17 @@
+--- a/crates/torrent/src/public_trackers.rs
++++ b/crates/torrent/src/public_trackers.rs
+@@ -15,9 +15,12 @@
+ 
+ use crate::trackers;
+ 
+-/// The list used unless another address is given: ngosang/trackerslist's best trackers.
++/// The list used unless another address is given: ngosang/trackerslist's best trackers, read
++/// through jsDelivr. Same repository, same file, byte for byte; jsDelivr answers from its own
++/// caches, so it is reachable where `raw.githubusercontent.com` is not (it is blocked or
++/// resolves to unreachable addresses on many networks). Torrent settings takes another address.
+ pub const DEFAULT_LIST: &str =
+-    "https://raw.githubusercontent.com/ngosang/trackerslist/master/trackers_best.txt";
++    "https://cdn.jsdelivr.net/gh/ngosang/trackerslist@master/trackers_best.txt";
+ 
+ /// The most a list may weigh: a list of trackers is a few kilobytes; more isn't one.
+ pub const MAX_LIST_BYTES: u64 = 256 * 1024;
