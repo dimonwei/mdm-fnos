@@ -1,0 +1,8 @@
+#!/bin/bash
+# 卸载之后：清掉套接字和"停止脚本没跑完"留下的进程。
+# 下载列表和已经下好的文件留在原处，不删用户的东西。
+
+rm -f "${TRIM_APPDEST}/app.sock" 2>/dev/null
+pkill -KILL -f "${TRIM_APPDEST}/mdm-fnos-bridge" 2>/dev/null
+pkill -KILL -f "${TRIM_APPDEST}/misterdownloadmanager --headless" 2>/dev/null
+exit 0

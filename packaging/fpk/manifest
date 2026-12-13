@@ -1,0 +1,20 @@
+appname               = cn.dimonvic.mdm
+version               = 1.6.11
+display_name          = MDM下载器
+desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
+platform              = x86
+source                = thirdparty
+maintainer            = anefzaoui
+maintainer_url        = https://github.com/anefzaoui/misterdownloadmanager
+distributor           = 丁丁同学
+
+os_min_version        = 1.1.3100
+micro_app             = true
+
+desktop_uidir         = ui
+desktop_applaunchname = cn.dimonvic.mdm.Application
+
+ctl_stop              = true
+checkport             = false
+
+changelog             = 平板不再是「只能用一半」：行尾加了一颗操作按钮，点一下就能暂停、复制下载地址、复制保存路径、看详细情况、从列表移除或删除——这些以前只长在右键菜单里，平板长按唤不出来。双击行不再顺手把页面放大。工具栏按钮和勾选框的点击范围按手指尺寸加大，看着没变、好点多了。宽屏上「状态」列加宽，跨过一千像素时文件名不再一次性少掉一百六十像素。放弃掉「等种子解析」的磁力之后，列表刷新的轻量通道不再被这一条永久拖住。
