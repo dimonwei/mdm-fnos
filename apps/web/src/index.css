@@ -167,11 +167,22 @@
     background-color: #f4f4f4;
     /* 安全区：手机上有系统状态栏（时间、信号、电量）和底部手势条，横屏还有刘海。
        原来只给 8 像素，这两条会直接压在工具栏和底部状态栏上。
-       max() 是兜底：桌面浏览器里 env() 全是 0，取到的一直是原来的 8 像素，观感不变。 */
+       max() 是兜底：桌面浏览器里 env() 全是 0，取到的一直是原来的 8 像素，观感不变。
+       第一行 8px 是老内核兜底：万一 env() 整个不认识，下面那条 max() 会整句失效，
+       落到这一条，而不是变成 0。 */
+    padding-top: 8px;
     padding-top: max(8px, env(safe-area-inset-top));
     padding-right: max(8px, env(safe-area-inset-right));
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     padding-left: max(8px, env(safe-area-inset-left));
+  }
+  /* 顶部只有一层例外：在飞牛 App 里（html.fn-host，按 UA 认出来的），状态栏和标题栏
+     由宿主画，网页视图从它们下面开始。此时 env(safe-area-inset-top) 照样有值
+     （安卓会按状态栏高度给），但那块已经被宿主让过了——再让一次就是双重留白，
+     手机上看就是「上面空了一大截」。所以宿主内顶部归零，呼吸位交给工具栏自己的内衬。
+     底部不动：底部手势条宿主不管，仍要躲。 */
+  html.fn-host .app-canvas {
+    padding-top: 0;
   }
   .dark .app-canvas {
     background-color: #040404;

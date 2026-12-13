@@ -160,6 +160,16 @@ function snapshot(): { group: string; rows: [string, string][] }[] {
       ["浏览器标识", safe(() => navigator.userAgent)],
       ["页面地址", safe(() => window.location.pathname)],
       ["是否在飞牛宿主里", safe(() => (window.parent !== window ? "在内嵌框架里" : "独立页面"))],
+      // 顶部留白是按这个判定走的：认成宿主就交给宿主让位、页面顶部归零。
+      // 这里必须能看见判定结果——手机上「上面空一大截」就是这条判反了。
+      [
+        "宿主识别（决定顶部留白）",
+        safe(() =>
+          document.documentElement.classList.contains("fn-host")
+            ? "已认成飞牛宿主：顶部交给宿主，页面不再留白"
+            : "未认出（UA 里没有 FNAppVer/）：按安全区自己让"
+        ),
+      ],
     ],
   })
 
