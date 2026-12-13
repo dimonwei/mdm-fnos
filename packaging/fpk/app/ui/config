@@ -11,7 +11,7 @@
       "allUsers": true,
       "feature": {
         "app": {
-          "navigationStyle": "custom",
+          "navigationStyle": "default",
           "navigationBarTextStyle": "auto",
           "navigationBarBackgroundColor": "auto",
           "statusBarStyle": "default",

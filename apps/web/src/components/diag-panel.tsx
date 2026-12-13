@@ -23,6 +23,16 @@ function snapshot(): { group: string; rows: [string, string][] }[] {
   const mq = (q: string): string => safe(() => String(window.matchMedia(q).matches))
   const css = (prop: string, value: string): string =>
     safe(() => String(CSS.supports(prop, value)))
+  // 量 env()：建一个不可见探针把值当宽度写进去，读回计算值就是像素数。
+  // 认不出这个关键字时宽度会退回 auto，读回来是空串，正好区分「0 像素」和「压根不认」。
+  const probe = (expr: string): string => {
+    const el = document.createElement("div")
+    el.style.cssText = `position:absolute;left:-9999px;top:0;height:0;width:${expr}`
+    document.body.appendChild(el)
+    const w = getComputedStyle(el).width
+    el.remove()
+    return w || "（不认识这个值）"
+  }
 
   out.push({
     group: "屏幕与视口",
@@ -52,6 +62,22 @@ function snapshot(): { group: string; rows: [string, string][] }[] {
       ["any-pointer: fine", mq("(any-pointer: fine)")],
       ["hover: hover", mq("(hover: hover)")],
       ["触摸点数", safe(() => String(navigator.maxTouchPoints))],
+    ],
+  })
+
+  // 安全区单列一组：安卓网页视图的 env(safe-area-inset-*) 只反映刘海/挖孔，
+  // 不反映状态栏高度，这正是「手机上没事、平板上被状态栏压住」的原因。
+  out.push({
+    group: "安全区（安卓上只反映刘海，不反映状态栏）",
+    rows: [
+      ["env(safe-area-inset-top)", safe(() => probe("env(safe-area-inset-top)"))],
+      ["env(safe-area-inset-bottom)", safe(() => probe("env(safe-area-inset-bottom)"))],
+      ["env(safe-area-inset-left)", safe(() => probe("env(safe-area-inset-left)"))],
+      ["env(safe-area-inset-right)", safe(() => probe("env(safe-area-inset-right)"))],
+      ["外壳实际顶部留白", safe(() => {
+        const el = document.querySelector(".app-canvas")
+        return el ? getComputedStyle(el).paddingTop : "没找到外壳"
+      })],
     ],
   })
 
