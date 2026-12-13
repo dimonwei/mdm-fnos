@@ -1,0 +1,323 @@
+#!/bin/bash
+# 启动、停止、报告 MDM下载器在飞牛里的运行状态。
+#
+# 飞牛的窗口只能装一个网页，所以这里只跑两个程序：
+#   1. 引擎本体，用 --headless 跑：没有窗口、不画一帧、不碰系统里的任何图形组件，
+#      下载、队列、限速、种子全都照常工作；
+#   2. 中间层，监听飞牛网关要求的 app.sock，把页面发出去、把页面的 /api 转给引擎。
+# 界面由前端页面自己画，所以这台机器上不需要 X、不需要虚拟显示、不需要任何图形库。
+#
+# 全部从本包内启动，不向系统里装任何东西，也不动本应用目录以外的文件。
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_DIR="${TRIM_PKGVAR}/run"
+DATA_DIR="${TRIM_PKGVAR}/data"
+HOME_DIR="${TRIM_PKGVAR}/home"
+SOCKET="${TRIM_APPDEST}/app.sock"
+APP="${TRIM_APPDEST}/misterdownloadmanager"
+BRIDGE="${TRIM_APPDEST}/mdm-fnos-bridge"
+WEB="${TRIM_APPDEST}/web"
+# 网关前缀以入口配置（app/ui/config 的 gatewayPrefix）为唯一权威。
+# 三处各写一遍必然会改一处漏两处，症状是整站 404，或者更隐蔽的
+# 「页面正常但接口全走兜底」。取不到才退回下面这个常量。
+#
+# ⚠️ 前缀最后一段只能用「小写字母、数字、连字符」。飞牛应用中心拿这条正则校验：
+#     ^[a-z]([-a-z0-9]*[a-z0-9])?$
+# 包名 cn.dimonvic.mdm 里的点号过不了这一关，校验失败时应用中心只在日志里留一句
+# 「has socket prefix [...] but it is not valid」，然后把网关登记整个丢掉，
+# 结果是应用中心显示「运行中」、进程也活着，但访问 /app/... 一律 404。
+# 所以路径这一段把点换成连字符：/app/cn-dimonvic-mdm。
+# 包名本身不受影响——包名允许点号，飞牛自带的 trim.security 就是这么干的
+# （包名 trim.security，网关路径 /app/trim-security）。
+PREFIX="/app/cn-dimonvic-mdm"
+gateway_prefix() {
+    local f="${TRIM_APPDEST}/ui/config" v
+    [ -r "$f" ] || return 1
+    v=$(sed -n 's/.*"gatewayPrefix"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$f" | head -1)
+    [ -n "$v" ] || return 1
+    printf '%s' "${v%/}"
+}
+PREFIX="$(gateway_prefix || printf '%s' "${PREFIX}")"
+# 版本号：优先读打包时写进应用目录的 version 文件（最稳），再退回 manifest。
+# 都取不到就空着，界面显示"未知"，不影响任何功能。
+app_version() {
+    local f
+    for f in "${TRIM_APPDEST}/version" "${TRIM_APPDEST}/../manifest" "${TRIM_APPDEST}/manifest"; do
+        [ -r "$f" ] || continue
+        case "$f" in
+            */version) head -1 "$f" ;;
+            *) sed -n 's/^version[[:space:]]*=[[:space:]]*//p' "$f" | head -1 ;;
+        esac
+        return 0
+    done
+}
+APP_VERSION="$(app_version)"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+# ---- 日志轮转 ----
+# 三个日志（info.log 由本脚本写、app.log 是引擎的输出、bridge.log 是中间层的输出）
+# 都是追加写，没有上限。NAS 是 7×24 跑的，长期累积会把 var 分区塞满；
+# 塞满之后 .part 文件写不进去，下载会成批失败，而报错里根本看不出是这个原因。
+#
+# 为什么用「复制一份再清空」而不是「改名」：
+# 正在写的进程手里攥着文件描述符，改名只会让它继续往旧 inode 里写，
+# 新建的同名文件永远收不到内容，看起来就像日志停了。
+# 这三个文件都是以 O_APPEND 打开的，清空之后下一次写自动落到文件开头，不会留空洞。
+LOG_MAX=$((5 * 1024 * 1024))
+LOG_KEEP=2
+
+rotate_one() {
+    local f="$1" size i
+    [ -f "$f" ] || return 0
+    size=$(wc -c < "$f" 2>/dev/null | tr -d '[:space:]')
+    [ -n "${size}" ] || return 0
+    [ "${size}" -gt "${LOG_MAX}" ] 2>/dev/null || return 0
+
+    # 最老的一份直接丢，其余依次后退一位。
+    rm -f "${f}.${LOG_KEEP}" 2>/dev/null
+    i=$((LOG_KEEP - 1))
+    while [ "$i" -ge 1 ]; do
+        [ -f "${f}.${i}" ] && mv -f "${f}.${i}" "${f}.$((i + 1))" 2>/dev/null
+        i=$((i - 1))
+    done
+    cp -f "$f" "${f}.1" 2>/dev/null || return 0
+    # 只清空、不删文件：删掉之后写端手里那个描述符还在，
+    # 会写进一个已经没有名字的 inode，日志就彻底找不回来了。
+    : > "$f" 2>/dev/null
+    return 0
+}
+
+rotate_logs() {
+    local f
+    for f in "${LOG_FILE}" "${TRIM_PKGVAR}/app.log" "${TRIM_PKGVAR}/bridge.log"; do
+        rotate_one "$f"
+    done
+}
+
+# 给用户看的失败原因，飞牛会把它显示出来。
+fail() {
+    echo "$1" > "${TRIM_TEMP_LOGFILE}" 2>/dev/null
+    log_msg "FAILED: $1"
+    return 1
+}
+
+# 下载文件落在哪。config/resource 里声明的共享目录，飞牛会通过 TRIM_DATA_SHARE_PATHS
+# 给出真实路径（冒号分隔，按声明顺序）。没有就退回应用自己的目录，宁可下到这儿，
+# 也不能因为"没有目录"就让下载失败。
+downloads_dir() {
+    local path="${TRIM_DATA_SHARE_PATHS:-}"
+    path="${path%%:*}"
+    if [ -n "${path}" ] && [ -d "${path}" ]; then
+        printf '%s' "${path}"
+    else
+        printf '%s' "${TRIM_PKGVAR}/downloads"
+    fi
+}
+
+# 进程是不是还活着。已经退出但父进程还没收尸的（僵尸）对 kill -0 仍然返回成功，
+# 所以这里问内核本身：否则停止会白等到超时，再去强杀一个早就走了的进程。
+pid_alive() {
+    local pid="$1" stat
+    [ -n "${pid}" ] || return 1
+    if [ -r "/proc/${pid}/stat" ]; then
+        stat=$(cat "/proc/${pid}/stat" 2>/dev/null)
+        case "${stat##*) }" in
+            Z*|X*|"") return 1 ;;
+        esac
+        return 0
+    fi
+    kill -0 "${pid}" 2>/dev/null
+}
+
+pid_of() {
+    local file="${PID_DIR}/$1.pid"
+    [ -r "${file}" ] || return 1
+    local pid
+    pid=$(head -n 1 "${file}" | tr -d '[:space:]')
+    [ -n "${pid}" ] || return 1
+    pid_alive "${pid}" || return 1
+    printf '%s' "${pid}"
+}
+
+running() {
+    pid_of app >/dev/null && pid_of bridge >/dev/null
+}
+
+# 引擎得知道数据、下载、HOME 在哪：一律放在应用自己的目录里，不污染系统。
+engine_env() {
+    local downloads="$1"
+    export HOME="${HOME_DIR}"
+    export MDM_DATA_DIR="${DATA_DIR}"
+    export MDM_DOWNLOADS="${downloads}"
+    # 远程控制（HTTPS，8463）用不上：窗口就是界面。关掉它，机器上少开一个监听。
+    export MDM_REMOTE=off
+    # 下载器不需要任何图形变量；显式清掉，免得从别处继承来一个坏 DISPLAY。
+    unset DISPLAY WAYLAND_DISPLAY XAUTHORITY LD_LIBRARY_PATH
+}
+
+# 先把默认设置写进引擎的列表文件：默认 32 线程、不限速。
+# 引擎还没起来的时候改，不会和它抢着写同一个文件。
+seed_settings() {
+    MDM_DATA_DIR="${DATA_DIR}" "${BRIDGE}" --seed >> "${LOG_FILE}" 2>&1 \
+        && log_msg "默认设置已就位（32 线程，不限速）" \
+        || log_msg "默认设置没能写入，引擎将用它自己的默认值"
+}
+
+start_engine() {
+    local downloads="$1"
+    log_msg "启动引擎（无界面，下载目录 ${downloads}）"
+    engine_env "${downloads}"
+    setsid "${APP}" --headless --data "${DATA_DIR}" --downloads "${downloads}" \
+        >> "${TRIM_PKGVAR}/app.log" 2>&1 < /dev/null &
+    printf '%s' "$!" > "${PID_DIR}/app.pid"
+
+    # 引擎把 ipc.json（端口与令牌）写出来才算真的能收命令。等到它出现再继续，
+    # 日志里就有明确的先后顺序；等不到也不影响启动，中间层会自己重试。
+    local count=0
+    while [ $count -lt 40 ]; do
+        if [ -f "${DATA_DIR}/ipc.json" ]; then
+            log_msg "引擎已就绪，本机命令通道已开"
+            return 0
+        fi
+        pid_alive "$(cat "${PID_DIR}/app.pid" 2>/dev/null)" || break
+        sleep 0.5
+        count=$((count + 1))
+    done
+    log_msg "引擎还没有写出 ipc.json，继续启动中间层（页面会显示连接中）"
+    return 0
+}
+
+start_bridge() {
+    log_msg "启动中间层（网关前缀 ${PREFIX}）"
+    # 下面这几行是一条命令：续行中间不能插注释，否则后半段会被整段当成注释丢掉。
+    # MDM_DOWNLOADS 少了那对括号的话变量恒为空串，只是被桥里的兜底掩盖着，看着像没问题。
+    MDM_DATA_DIR="${DATA_DIR}" \
+    TRIM_APPDEST="${TRIM_APPDEST}" \
+    TRIM_PKGVAR="${TRIM_PKGVAR}" \
+    MDM_GATEWAY_PREFIX="${PREFIX}" \
+    MDM_DOWNLOADS="$(downloads_dir)" \
+    MDM_APP_VERSION="${APP_VERSION}" \
+        setsid "${BRIDGE}" >> "${TRIM_PKGVAR}/bridge.log" 2>&1 < /dev/null &
+    printf '%s' "$!" > "${PID_DIR}/bridge.pid"
+
+    local count=0
+    while [ $count -lt 40 ]; do
+        if [ -S "${SOCKET}" ]; then
+            log_msg "中间层已在 app.sock 上监听"
+            return 0
+        fi
+        pid_alive "$(cat "${PID_DIR}/bridge.pid" 2>/dev/null)" || break
+        sleep 0.5
+        count=$((count + 1))
+    done
+    return 1
+}
+
+start_process() {
+    if running; then
+        return 0
+    fi
+
+    local f
+    for f in "${APP}" "${BRIDGE}" "${WEB}/index.html"; do
+        [ -e "$f" ] || { fail "缺少程序文件：${f#${TRIM_APPDEST}/}"; return 1; }
+    done
+    [ -x "${APP}" ] || { fail "引擎没有执行权限"; return 1; }
+    [ -x "${BRIDGE}" ] || { fail "中间层没有执行权限"; return 1; }
+
+    mkdir -p "${PID_DIR}" "${DATA_DIR}" "${HOME_DIR}" 2>/dev/null
+    if [ -S "${SOCKET}" ]; then rm -f "${SOCKET}"; fi
+
+    # 起进程之前先把过大的日志收一收：此刻还没有人写，最安全的时机。
+    rotate_logs
+
+    # 上一次异常退出留下的东西先收干净，否则套接字会被占着。
+    stop_leftovers
+
+    local downloads
+    downloads="$(downloads_dir)"
+    mkdir -p "${downloads}" 2>/dev/null
+    log_msg "下载目录：${downloads}"
+
+    seed_settings
+    start_engine "${downloads}"
+    start_bridge || { fail "中间层没能启动，请查看应用日志。"; stop_leftovers; return 1; }
+    return 0
+}
+
+# 收掉上一次留下的进程：停止脚本没跑完、飞牛被硬断电之类。
+stop_leftovers() {
+    local name pid sent=0
+    for name in bridge app; do
+        pid=$(pid_of "${name}") || continue
+        kill -TERM "-${pid}" 2>/dev/null || kill -TERM "${pid}" 2>/dev/null
+        sent=1
+    done
+    # 手上真有东西要收才等这一秒：本来就是干净的，就不白等。
+    [ "${sent}" = 1 ] && sleep 1
+    for name in bridge app; do
+        pid=$(pid_of "${name}") || continue
+        kill -KILL "-${pid}" 2>/dev/null || kill -KILL "${pid}" 2>/dev/null
+    done
+    rm -f "${PID_DIR}"/*.pid "${SOCKET}" 2>/dev/null
+    return 0
+}
+
+stop_process() {
+    log_msg "停止"
+    local pid count
+
+    # 中间层先走：它走了，窗口那边立刻知道，不会挂着。
+    pid=$(pid_of bridge) && {
+        kill -TERM "${pid}" 2>/dev/null
+        count=0
+        while pid_alive "${pid}" && [ $count -lt 8 ]; do sleep 1; count=$((count + 1)); done
+        kill -KILL "${pid}" 2>/dev/null
+    }
+
+    # 引擎要"请"它走，不能直接杀：它退出时会把下载列表存盘。它带着整个进程组，
+    # 一并送信号，免得自带的崩溃监控又把它拉起来。
+    pid=$(pid_of app) && {
+        kill -TERM "-${pid}" 2>/dev/null || kill -TERM "${pid}" 2>/dev/null
+        count=0
+        while pid_alive "${pid}" && [ $count -lt 20 ]; do sleep 1; count=$((count + 1)); done
+        if pid_alive "${pid}"; then
+            log_msg "引擎 20 秒内没停，强制结束"
+            kill -KILL "-${pid}" 2>/dev/null || kill -KILL "${pid}" 2>/dev/null
+        fi
+    }
+
+    # 不能留任何还在跑的东西：残留的中间层会占着套接字，下次启动就绑不上。
+    stop_leftovers
+    rm -f "${SOCKET}" 2>/dev/null
+    log_msg "已停止"
+    return 0
+}
+
+status() {
+    running || return 3
+    # 进程活着但套接字没了，等于窗口打不开。
+    [ -S "${SOCKET}" ] || return 3
+    return 0
+}
+
+case "$1" in
+    start)
+        start_process
+        exit $?
+        ;;
+    stop)
+        stop_process
+        exit 0
+        ;;
+    status)
+        status
+        exit $?
+        ;;
+    *)
+        exit 1
+        ;;
+esac
