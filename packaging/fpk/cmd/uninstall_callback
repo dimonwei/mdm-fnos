@@ -1,0 +1,13 @@
+#!/bin/bash
+# 卸载之后：清掉套接字和"停止脚本没跑完"留下的进程。
+# 下载列表和已经下好的文件留在原处，不删用户的东西。
+
+# 下面两条 pkill 用的是「安装目录 + 程序名」这个路径特征。目录变量万一在这时候是空的
+# （飞牛清完文件再回调，环境未必还齐），模式会退化成 "/mdm-fnos-bridge"，
+# 那就成了按名字乱杀。没路径就什么都不做——uninstall_init 已经停过一次了。
+[ -n "${TRIM_APPDEST}" ] || exit 0
+
+rm -f "${TRIM_APPDEST}/app.sock" 2>/dev/null
+pkill -KILL -f "${TRIM_APPDEST}/mdm-fnos-bridge" 2>/dev/null
+pkill -KILL -f "${TRIM_APPDEST}/misterdownloadmanager --headless" 2>/dev/null
+exit 0

@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    /* 中文界面：优先系统自带的黑体，保证汉字不落到回退字体上。 */
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei",
+        "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei",
+        -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", monospace;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    --background: #ffffff;
+    --foreground: #0a0a0a;
+    --card: #ffffff;
+    --card-foreground: #0a0a0a;
+    --popover: #ffffff;
+    --popover-foreground: #0a0a0a;
+    --primary: #171717;
+    --primary-foreground: #fafafa;
+    --secondary: #f5f5f5;
+    --secondary-foreground: #171717;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --accent: #f5f5f5;
+    --accent-foreground: #171717;
+    /* 次级按钮悬停时的底色。原来在组件里写 color-mix(次级色, 正文色 5%)，
+       Chromium 104 认不出 color-mix，那条声明会整句失效、悬停时没有任何反馈，
+       所以换成预先算好的固定值。 */
+    --hover-fill: #ededed;
+    --destructive: #e7000b;
+    --border: #e5e5e5;
+    --input: #e5e5e5;
+    --ring: #a1a1a1;
+    --chart-1: #d4d4d4;
+    --chart-2: #737373;
+    --chart-3: #525252;
+    --chart-4: #404040;
+    --chart-5: #262626;
+    /* 官方 shadcn 的基准圆角（10px）：卡片、按钮、输入框都按它派生。 */
+    --radius: 0.625rem;
+    --sidebar: #fafafa;
+    --sidebar-foreground: #0a0a0a;
+    --sidebar-primary: #171717;
+    --sidebar-primary-foreground: #fafafa;
+    --sidebar-accent: #f5f5f5;
+    --sidebar-accent-foreground: #171717;
+    --sidebar-border: #e5e5e5;
+    --sidebar-ring: #a1a1a1;
+}
+
+.dark {
+    --background: #0a0a0a;
+    --foreground: #fafafa;
+    --card: #171717;
+    --card-foreground: #fafafa;
+    --popover: #171717;
+    --popover-foreground: #fafafa;
+    --primary: #e5e5e5;
+    --primary-foreground: #171717;
+    --secondary: #262626;
+    --secondary-foreground: #fafafa;
+    --muted: #262626;
+    --muted-foreground: #a1a1a1;
+    --accent: #262626;
+    --accent-foreground: #fafafa;
+    --hover-fill: #2e2e2e;
+    --destructive: #ff6467;
+    --border: rgb(255 255 255 / 10%);
+    --input: rgb(255 255 255 / 15%);
+    --ring: #737373;
+    --chart-1: #d4d4d4;
+    --chart-2: #737373;
+    --chart-3: #525252;
+    --chart-4: #404040;
+    --chart-5: #262626;
+    --sidebar: #171717;
+    --sidebar-foreground: #fafafa;
+    --sidebar-primary: #1447e6;
+    --sidebar-primary-foreground: #fafafa;
+    --sidebar-accent: #262626;
+    --sidebar-accent-foreground: #fafafa;
+    --sidebar-border: rgb(255 255 255 / 10%);
+    --sidebar-ring: #737373;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+
+/* 应用外壳：占满整个窗口，不出现页面级滚动条，也不允许整页拖动。 */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* 取消双击选中文字导致的误拖拽，列表里选中仍可用。 */
+  button {
+    user-select: none;
+  }
+}
+
+/* 细窄滚动条：跟桌面程序一致，而不是浏览器默认的宽条。 */
+@layer utilities {
+  /* 外壳底色：比卡片略深一档，卡片才是白的、才分得出来层次。 */
+  .app-canvas {
+    background-color: #f4f4f4;
+    /* 安全区：手机上有系统状态栏（时间、信号、电量）和底部手势条，横屏还有刘海。
+       原来只给 8 像素，这两条会直接压在工具栏和底部状态栏上。
+       max() 是兜底：桌面浏览器里 env() 全是 0，取到的一直是原来的 8 像素，观感不变。 */
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-right: max(8px, env(safe-area-inset-right));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+  .dark .app-canvas {
+    background-color: #040404;
+  }
+  /* 一张卡片：圆角 + 极淡描边 + 极淡投影，官方 Card 的观感。 */
+  .panel {
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 4%);
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  .scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklch, var(--foreground) 22%, transparent);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklch, var(--foreground) 38%, transparent);
+  }
+  /* 数值列等宽，进度与速度不会跳动。 */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* 触屏上的点击热区：视觉尺寸一点都不动，只用 ::after 铺一层透明的命中层。
+   *
+   * 为什么是 44：手指的落点误差比鼠标大得多，苹果和微软的人机指南都把它当最小
+   * 可点尺寸。但工具栏六个按钮实际只有 28×28、间隔 6 像素——横向铺到 44 会互相
+   * 压住，点左边那个反而开了右边那个。所以只补纵向（拇指的误触主要发生在纵向），
+   * 横向维持原样，绝不越过自己的格子去抢邻居的点击。
+   *
+   * ::after 是元素的子层，点到它事件仍然落在按钮/勾选框自己身上，不用额外转发。
+   * 被父级 overflow: hidden 裁掉的部分不接收点击（状态栏就是这种情况，最多到 32）。
+   */
+  @media (pointer: coarse) {
+    .touch-hit {
+      position: relative;
+    }
+    .touch-hit::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* 任务列表的列宽：三档，写死在这里，不用 Tailwind 的断点类。
+ *
+ * 为什么不用 `md:grid-cols-[...] min-[1000px]:grid-cols-[...]`：Tailwind 把
+ * 任意变体 `min-[1000px]:` 生成在 `md:` 之前，两者权重相同，于是 `md:` 永远赢——
+ * 结果在 1008 这种宽度上仍然套五列模板，而「速度」「剩余时间」已经可见，
+ * 这两格被挤到第二行，正正压在第一条任务上。1.6.9 就是这么把列表搞乱的。
+ * 写在 CSS 里，顺序由我决定，媒体查询谁大谁赢，符合直觉。
+ *
+ * 三档的取值理由：
+ *   手机（<768）：四列。三百九十像素上大小/速度/剩余时间每列只剩两三个字。
+ *   中屏（768–999）：五列。桌面列宽是固定像素，七列全留着要吃掉 490，
+ *       而 768 宽时列表区只有 554，名称列只剩 66——文件名从第 7 个字就断。
+ *       这里砍掉速度与剩余时间（详情弹窗里都有），把宽度让给名称。
+ *   宽屏（≥1000）：七列。1000 而不是 1024，因为飞牛窗口基准是 1008×509，
+ *       写 1024 会把桌面上的两列也砍掉。
+ *
+ * 1.6.11 的两处调整：
+ *   状态列 76 → 80。「解析种子里」五个字在 12 号字下正好 60，加上左右各 8 的内边距
+ *       就是 76——一丝余量都没有，字号或内边距动一像素就截断。给到 80 才有冗余。
+ *   宽屏档固定列从 490 收到 456（进度 140→120、速度 88→76、剩余 84→78、状态 76→80），
+ *       把 34 像素还回名称列。跨 1000 时名称列仍然会变窄，但不至于一刀砍掉一百六十多像素。
+ */
+.list-cols {
+  grid-template-columns: 24px minmax(0, 1fr) 54px 80px;
+}
+@media (min-width: 768px) {
+  .list-cols {
+    grid-template-columns: 26px minmax(0, 1fr) 76px 112px 80px;
+  }
+}
+@media (min-width: 1000px) {
+  .list-cols {
+    grid-template-columns: 26px minmax(0, 1fr) 76px 120px 76px 78px 80px;
+  }
+}
+
+/* 触屏再多一条「操作」轨道（26 像素）。
+ *
+ * 主输入是手指时没有右键：Radix 的 ContextMenu 只听 contextmenu 事件，而 iPad
+ * Safari 在普通区块上长按根本不派发这个事件。行内六个操作（暂停、复制下载地址、
+ * 复制保存路径、详细情况、从列表移除、删除）于是全都没了入口——「详细情况」更是
+ * 只有那一个入口。所以行尾补一颗 ⋯ 按钮，走点按就能打开的 DropdownMenu。
+ *
+ * 桌面不加这一轨：右键本来就是入口，省下这 26 像素留给文件名。
+ * 三条都要写，因为媒体查询的层叠只认「谁更靠后」，不认「范围更窄」。
+ */
+@media (pointer: coarse) {
+  .list-cols {
+    grid-template-columns: 24px minmax(0, 1fr) 54px 80px 26px;
+  }
+}
+@media (pointer: coarse) and (min-width: 768px) {
+  .list-cols {
+    grid-template-columns: 26px minmax(0, 1fr) 76px 112px 80px 26px;
+  }
+}
+@media (pointer: coarse) and (min-width: 1000px) {
+  .list-cols {
+    grid-template-columns: 26px minmax(0, 1fr) 76px 120px 76px 78px 80px 26px;
+  }
+}
+
+/* ---------------------------------------------------------------- 老浏览器的兜底
+ *
+ * 平板/手机上出现"样式不对"时，有三种和布局无关的成因，靠宽度断点查不出来：
+ *
+ * 一、字号被浏览器自己放大。部分安卓网页视图（MIUI / HyperOS 那一类）会按整页宽度
+ *     自动放大正文，字变大了、行高跟着涨、固定的列宽就装不下——表现出来是"字挤在一起"，
+ *     可量视口宽度完全正常，量到最后才发现字号被动过。
+ *     声明 100% 是明确要求"按作者给的字号来"，不参与自动放大。
+ *
+ * 二、不认 dvh / svh（Chrome 108 以前）。弹窗那条 `max-h-[calc(100dvh-…)]` 里用了不认识的
+ *     单位，浏览器会把整条声明丢掉——不是退回默认，是**整条失效**，于是弹窗可以比屏幕还高，
+ *     底下的按钮被顶出可视区。这里补一条按 vh 算的，只在需要时生效。
+ *
+ * 三、不认 oklch / color-mix（Chrome 111 以前）。整套配色都建立在这两个函数上，
+ *     失效时不是"颜色偏了"，而是"有布局、没颜色"。这种情况没法在样式里悄悄兜住，
+ *     但页面地址带 ?diag=1 会把这两种能力的支持情况如实列出来，别再靠猜。
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@supports not (height: 100dvh) {
+  [data-slot="dialog-content"] {
+    max-height: calc(100vh - 1rem) !important;
+  }
+}

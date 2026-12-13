@@ -1,0 +1,7 @@
+#!/bin/bash
+# 卸载前先停一次，让引擎把列表存盘。
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "${here}/main" ]; then
+    "${here}/main" stop
+fi
+exit 0

@@ -1,0 +1,20 @@
+appname               = cn.dimonvic.mdm
+version               = 1.6.14
+display_name          = MDM下载器
+desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
+platform              = x86
+source                = thirdparty
+maintainer            = anefzaoui
+maintainer_url        = https://github.com/anefzaoui/misterdownloadmanager
+distributor           = 丁丁同学
+
+os_min_version        = 1.1.3100
+micro_app             = true
+
+desktop_uidir         = ui
+desktop_applaunchname = cn.dimonvic.mdm.Application
+
+ctl_stop              = true
+checkport             = false
+
+changelog             = 下载时可以自己挑存到哪儿了：「添加下载」里「保存到」右边多了一颗按钮，用飞牛的文件管理器点一下目录就成。挑完当场告诉你这个位置能不能写；要是那个文件夹还没授权给本应用，会多出一个「去授权」，点一下就到应用设置页，不用自己翻。手填路径也会跟着校验，写不进去当场说清楚，不用等下载开了才失败。另外给几台老设备兜了个底：字不再被浏览器自己放大，弹窗高度在旧版网页视图上也不会算错。这一版修了平板上的样式异常：飞牛 App 的安卓网页视图内核是 Chromium 104，认不出新写法，整套主题色会一起失效，卡片没有描边也没有底色。现在换成了老内核也认的颜色写法，按钮底色、滚动条、淡色填充都按原样补了回来。

@@ -1,0 +1,12 @@
+#!/bin/bash
+# 装文件之前：确认这台机器跑得起来，跑不起来就别装。
+
+[ -n "${TRIM_APPDEST}" ] || { echo "安装环境不完整。" > "${TRIM_TEMP_LOGFILE}"; exit 1; }
+
+# 两个程序都是按 x86_64 编译的，包里不再需要任何图形组件。
+if [ "$(uname -m)" != "x86_64" ]; then
+    echo "此应用包只支持 x86 设备。" > "${TRIM_TEMP_LOGFILE}"
+    exit 1
+fi
+
+exit 0

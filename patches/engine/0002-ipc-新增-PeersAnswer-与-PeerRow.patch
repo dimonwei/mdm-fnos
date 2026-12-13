@@ -1,0 +1,44 @@
+--- a/crates/ipc/src/api.rs
++++ b/crates/ipc/src/api.rs
+@@ -230,6 +230,41 @@
+ /// The statuses [`DownloadInfo::status`] takes.
+ pub const STATUSES: [&str; 5] = ["Queued", "Downloading", "Stopped", "Complete", "Error"];
+ 
++/// `{"query": "peers", "ids": [N]}`: what a torrent is talking to right now (the progress
++/// window's Peers tab).
++#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
++#[serde(default)]
++pub struct PeersAnswer {
++    /// The download it is about (0 when the list has no such id).
++    pub id: u64,
++    /// Its connections, as last read.
++    pub peers: Vec<PeerRow>,
++    /// The servers that list its peers.
++    pub trackers: Vec<String>,
++    /// Why there are no connections to show (not a torrent, or not running).
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub error: Option<String>,
++}
++
++/// One connection of a torrent: [`PeersAnswer::peers`].
++#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
++#[serde(default)]
++pub struct PeerRow {
++    /// Its address, `ip:port`.
++    pub addr: String,
++    /// What it calls itself (its client), when it said.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub client: Option<String>,
++    /// Bytes received from it so far.
++    pub fetched: u64,
++    /// Bytes sent to it so far.
++    pub uploaded: u64,
++    /// `tcp` or `utp`.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub kind: Option<String>,
++}
++
++
+ /// The browser popup's list of downloads (#1496), [`crate::Command::recent`]'s answer: the
+ /// newest that match its search and filter, how many match each filter, and the file type icons
+ /// it lacked. Within [`RECENT_BUDGET`] bytes, so the native host's message to the browser stays

@@ -1,0 +1,12 @@
+{
+  "data-share": {
+    "shares": [
+      {
+        "name": "mdm/downloads"
+      }
+    ]
+  },
+  "api-scope": [
+    "trim.file.userAccess"
+  ]
+}
