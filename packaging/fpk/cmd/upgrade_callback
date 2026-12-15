@@ -1,0 +1,6 @@
+#!/bin/bash
+# 升级之后：给新程序执行权限，数据目录保持原样。
+
+chmod 755 "${TRIM_APPDEST}/misterdownloadmanager" "${TRIM_APPDEST}/mdm-fnos-bridge" 2>/dev/null
+mkdir -p "${TRIM_PKGVAR}/data" "${TRIM_PKGVAR}/home" 2>/dev/null
+exit 0

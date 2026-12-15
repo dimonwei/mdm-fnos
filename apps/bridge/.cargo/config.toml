@@ -1,0 +1,72 @@
+# 把上游的 git 依赖指到本地检出，避免每次编译都去 GitHub 拉。
+#
+# 这里只写"从哪儿取"，不写镜像——镜像属于机器环境，放在 ~/.cargo/config.toml 里，
+# 别混进仓库（换台机器就得改一次，那还不如不写）。
+#
+# 前提：/root/build/gitdeps 下有对应仓库。用 scripts/sync-to-wsl.sh --full 备好。
+[net]
+git-fetch-with-cli = true
+
+[source."https://github.com/anefzaoui/rqbit.git"]
+git = "https://github.com/anefzaoui/rqbit.git"
+rev = "088b5c987a2ded11c0141cbe806e570d11e90c4f"
+replace-with = "vendored-rqbit"
+
+[source.vendored-rqbit]
+directory = "/root/build/gitdeps/rqbit"
+
+[source."https://github.com/ikatson/librqbit-utp.git"]
+git = "https://github.com/ikatson/librqbit-utp.git"
+rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908"
+replace-with = "vendored-utp"
+
+[source.vendored-utp]
+directory = "/root/build/gitdeps/librqbit-utp"
+
+[source."https://github.com/storytold/craft-libs"]
+git = "https://github.com/storytold/craft-libs"
+rev = "3eb5b528b08211844bc5c95c5a4fd169894d52ff"
+replace-with = "vendored-craft"
+
+[source.vendored-craft]
+directory = "/root/build/gitdeps/craft-libs"
+
+[source."https://github.com/anefzaoui/egui.git"]
+git = "https://github.com/anefzaoui/egui.git"
+rev = "719d7c0cdcc5f48b8526aa2302d19bd5cb186f53"
+replace-with = "vendored-egui"
+
+[source.vendored-egui]
+directory = "/root/build/gitdeps/egui"
+
+[source."https://github.com/anefzaoui/winit.git"]
+git = "https://github.com/anefzaoui/winit.git"
+rev = "1743232236b0f92a95b87f016f59385e64690e71"
+replace-with = "vendored-winit"
+
+[source.vendored-winit]
+directory = "/root/build/gitdeps/winit"
+
+[source."windows-link-0.2.1"]
+git = "https://github.com/anefzaoui/windows-link.git"
+rev = "e2d5bea2b4d391d0a430a4fd69c07441c6535126"
+replace-with = "vendored-winlink-0201"
+
+[source.vendored-winlink-0201]
+directory = "/root/build/gitdeps/windows-link-0.2.1"
+
+[source."windows-link-0.101.0"]
+git = "https://github.com/anefzaoui/windows-link.git"
+rev = "0897c4e949e92f18c1419238f69b33a4b3250190"
+replace-with = "vendored-winlink-0101"
+
+[source.vendored-winlink-0101]
+directory = "/root/build/gitdeps/windows-link-0.101.0"
+
+[source."https://github.com/anefzaoui/wgpu.git"]
+git = "https://github.com/anefzaoui/wgpu.git"
+rev = "1c6f336e239ff7bc46b4dec194f1d96d3d4f8e04"
+replace-with = "vendored-wgpu"
+
+[source.vendored-wgpu]
+directory = "/root/build/gitdeps/wgpu"

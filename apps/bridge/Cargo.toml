@@ -1,0 +1,37 @@
+[package]
+name = "mdm-fnos-bridge"
+version = "3.0.0"
+edition = "2021"
+publish = false
+
+# 把前端页面发给飞牛网关，并把页面的 /api/* 转成引擎本机的一行 JSON 问答。
+# 引擎跑 --headless，没有窗口、没有虚拟显示，这里也不需要任何图形库。
+
+[[bin]]
+name = "mdm-fnos-bridge"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "signal", "fs", "io-util", "sync"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "http1"] }
+http-body-util = "0.1"
+bytes = "1"
+serde_json = "1"
+# 列表应答动辄几百 KB，而键名重复一千多次：gzip 后通常只剩 4%。
+# 只用纯 Rust 的 miniz_oxide 后端，不引入 libz-sys，交叉编译和静态链接都不受影响。
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# 远程端口要同时认 https：自签证书用 rcgen 现生成，握手用 rustls + tokio-rustls。
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rcgen = "0.14"
+time = { version = "0.3", features = ["std"] }
+# 访问密码用 PBKDF2-SHA256 存哈希；ring 已被 rustls 带进来，不额外增重。
+ring = { version = "0.17", default-features = false, features = ["alloc", "std"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
