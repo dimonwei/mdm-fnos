@@ -70,6 +70,12 @@
        Chromium 104 认不出 color-mix，那条声明会整句失效、悬停时没有任何反馈，
        所以换成预先算好的固定值。 */
     --hover-fill: #ededed;
+    /* 滚动条滑块：原写法是 color-mix(in oklch, var(--foreground) 22%, transparent)，
+       与 transparent 混只会把透明度降下来，颜色本身不变——所以等价于正文色的 22%。
+       老内核（Chromium 104，小米平板 5 Pro 上那类）认不出 color-mix，整句失效，
+       滚动条就没了滑块；这里改成预先算好的 rgba，观感一致且哪一版都认。 */
+    --scroll-thumb: rgba(10, 10, 10, 0.22);
+    --scroll-thumb-hover: rgba(10, 10, 10, 0.38);
     --destructive: #e7000b;
     --border: #e5e5e5;
     --input: #e5e5e5;
@@ -107,6 +113,8 @@
     --accent: #262626;
     --accent-foreground: #fafafa;
     --hover-fill: #2e2e2e;
+    --scroll-thumb: rgba(250, 250, 250, 0.22);
+    --scroll-thumb-hover: rgba(250, 250, 250, 0.38);
     --destructive: #ff6467;
     --border: rgb(255 255 255 / 10%);
     --input: rgb(255 255 255 / 15%);
@@ -206,13 +214,13 @@
     background: transparent;
   }
   .scroll-thin::-webkit-scrollbar-thumb {
-    background-color: color-mix(in oklch, var(--foreground) 22%, transparent);
+    background-color: var(--scroll-thumb);
     border: 3px solid transparent;
     border-radius: 999px;
     background-clip: content-box;
   }
   .scroll-thin::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in oklch, var(--foreground) 38%, transparent);
+    background-color: var(--scroll-thumb-hover);
   }
   /* 数值列等宽，进度与速度不会跳动。 */
   .tnum {

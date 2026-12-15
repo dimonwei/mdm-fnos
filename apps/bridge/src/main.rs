@@ -217,40 +217,58 @@ impl Config {
         })
     }
 
-    /// 首次启动前写入默认值（32 线程、不限速）。文件不存在就建最小完整文件，
-    /// 存在就只改这几项；引擎此时未启动，不会抢写。
+    /// 首次启动前补默认值（32 线程、不限速）。文件不存在就建最小完整文件；
+    /// 文件已存在就**只补缺失的键**，绝不覆盖用户改过的值。
+    /// 启动脚本每次 start 都会调它——以前这里无条件写死三项，等于每次重启
+    /// 都把用户在设置页改的连接数与限速开关重置回默认。
     fn seed(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(&self.data_dir)?;
         let file = self.data_dir.join("downloads.json");
 
-        let mut root: Value = match std::fs::read(&file) {
+        let (mut root, fresh): (Value, bool) = match std::fs::read(&file) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {
-                Ok(v) => v,
+                Ok(v) => (v, false),
                 // 读不懂就别碰：宁可保持引擎默认，也不能把用户的列表弄坏。
                 Err(_) => {
                     eprintln!("{} 读不懂，保持原样。", file.display());
                     return Ok(());
                 }
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({
-                "next_id": 1,
-                "items": [],
-                "settings": {},
-                "queues": [],
-                "version": 2
-            }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (
+                json!({
+                    "next_id": 1,
+                    "items": [],
+                    "settings": {},
+                    "queues": [],
+                    "version": 2
+                }),
+                true,
+            ),
             Err(e) => return Err(e),
         };
 
         if !root.get("settings").is_some_and(Value::is_object) {
             root["settings"] = json!({});
         }
-        let settings = &mut root["settings"];
-        settings["max_connections"] = json!(32);
-        settings["speed_limit_on"] = json!(false);
-        // 32 在允许的上限之内，不需要解锁开关。
-        settings["many_connections"] = json!(false);
-
+        let obj = root["settings"]
+            .as_object_mut()
+            .ok_or_else(|| std::io::Error::other("settings 不是对象"))?;
+        let mut filled = false;
+        for (key, val) in [
+            ("max_connections", json!(32)),
+            ("speed_limit_on", json!(false)),
+            // 32 在允许的上限之内，不需要解锁开关。
+            ("many_connections", json!(false)),
+        ] {
+            if !obj.contains_key(key) {
+                obj.insert(key.to_string(), val);
+                filled = true;
+            }
+        }
+        // 文件本来就存在且三个键都在：一个字都不写，少一次磁盘写也不会动到引擎正在用的文件。
+        if !fresh && !filled {
+            return Ok(());
+        }
         write_atomic(&file, &serde_json::to_vec(&root)?)
     }
 }
@@ -394,6 +412,20 @@ async fn ask_raw_bytes(data_dir: &Path, cmd: &Value) -> Result<Vec<u8>, Failed> 
         return Err(Failed::Refused("引擎没有应答".into()));
     }
     Ok(raw)
+}
+
+/// 列表命令的直通取值。引擎 0.6.0 起「自动化接口」默认关闭（上游要 `api on`
+/// 才开），而列表为了省一次解析走的是直路、绕过了 `ask()` 里的自动开启——
+/// 所以这里补一次：看到 `api-off` 就先开接口再重问，结果保持原始字节。
+async fn ask_list_bytes(data_dir: &Path, cmd: &Value) -> Result<Vec<u8>, Failed> {
+    let raw = ask_raw_bytes(data_dir, cmd).await?;
+    // 只在应答里出现 `api-off`（那是一条几十字节的报错）时才多问一次，
+    // 正常列表不做任何解析，直路还是直路。
+    if !raw.windows(7).any(|w| w == b"api-off") {
+        return Ok(raw);
+    }
+    let _ = ask_raw_bytes(data_dir, &json!({ "api": true })).await;
+    ask_raw_bytes(data_dir, cmd).await
 }
 
 /// 把一条命令发给引擎，拿回解析后的应答。线上格式是扁平的：
@@ -1249,25 +1281,55 @@ fn make_dir(parent: &str, name: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// 页面要用的下载目录：没有就建起来，建好再真写一次，确认引擎下次能起得来。
-fn prepare_downloads_dir(raw: &str) -> Result<PathBuf, String> {
+/// 页面要用的下载目录：先确认在「能用的位置」里（与 `check_download_dir` 同一套
+/// `in_place` 判定，别再出现「选的时候说行、存的时候越界」），没有就建起来，
+/// 建好再真写一次，确认引擎下次能起得来。
+fn prepare_downloads_dir(cfg: &Config, raw: &str) -> Result<PathBuf, (String, &'static str)> {
     let raw = raw.trim();
     if raw.is_empty() {
-        return Err("没给目录".into());
+        return Err(("没给目录".into(), code::BAD_DOWNLOADS_DIR));
     }
     let p = PathBuf::from(raw);
     if !p.is_absolute() {
-        return Err(format!("要绝对路径，收到的是 {raw}"));
+        return Err((format!("要绝对路径，收到的是 {raw}"), code::BAD_DOWNLOADS_DIR));
+    }
+    // 越界的不给建：先按规范化后的目标路径判一次，再建，防「先建目录再判」留下垃圾。
+    let probe = real_path(&p).ok_or((
+        format!("{} 这个路径算不出来", p.display()),
+        code::BAD_DOWNLOADS_DIR,
+    ))?;
+    if !in_place(cfg, &probe) {
+        return Err((
+            format!(
+                "{} 不在可用的位置里：只能放到存储卷或应用共享目录下",
+                probe.display()
+            ),
+            code::FS_NOT_ALLOWED,
+        ));
     }
     if !p.exists() {
-        std::fs::create_dir_all(&p).map_err(|e| fs_why(&p, &e))?;
+        std::fs::create_dir_all(&p).map_err(|e| (fs_why(&p, &e), code::BAD_DOWNLOADS_DIR))?;
     }
-    let real = p.canonicalize().map_err(|e| fs_why(&p, &e))?;
+    let real = p
+        .canonicalize()
+        .map_err(|e| (fs_why(&p, &e), code::BAD_DOWNLOADS_DIR))?;
+    if !in_place(cfg, &real) {
+        return Err((
+            format!(
+                "{} 不在可用的位置里：只能放到存储卷或应用共享目录下",
+                real.display()
+            ),
+            code::FS_NOT_ALLOWED,
+        ));
+    }
     if !real.is_dir() {
-        return Err(format!("{} 不是目录", real.display()));
+        return Err((format!("{} 不是目录", real.display()), code::BAD_DOWNLOADS_DIR));
     }
     if !write_probe_strict(&real) {
-        return Err(format!("{} 不能写入（没有权限）", real.display()));
+        return Err((
+            format!("{} 不能写入（没有权限）", real.display()),
+            code::DIR_NOT_WRITABLE,
+        ));
     }
     Ok(real)
 }
@@ -2289,9 +2351,45 @@ fn add_root(out: &mut Vec<PathBuf>, seen: &mut Vec<String>, path: &str) {
     out.push(real);
 }
 
+/// 规范化一条「可能存在、也可能还没建」的绝对路径：
+/// 从它自己往上找，直到某一层能 `canonicalize`（顺便解开符号链接），
+/// 剩下还不存在的分量按字面拼回去并做词法归一（`.` 丢掉、`..` 退一层）。
+/// 已经存在的路径结果与直接 `canonicalize()` 一致；不存在的路径也不会因为
+/// `canonicalize` 失败被一律当成「不在位置里」——新建的子目录才检查得出来。
+fn real_path(path: &Path) -> Option<PathBuf> {
+    if !path.is_absolute() {
+        return None;
+    }
+    let mut cur = path;
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    let base = loop {
+        if let Ok(real) = cur.canonicalize() {
+            break real;
+        }
+        let parent = cur.parent()?;
+        // 末段可能是 `..` 或 `.`——`file_name()` 对这两种返回 None，得按分量取。
+        let last = cur.components().next_back()?;
+        tail.push(last.as_os_str().to_os_string());
+        cur = parent;
+    };
+    let mut out = base;
+    for part in tail.into_iter().rev() {
+        if part == "." {
+            continue;
+        }
+        if part == ".." {
+            out.pop();
+            continue;
+        }
+        out.push(part);
+    }
+    Some(out)
+}
+
 /// 这个路径是不是在"能用的位置"里面（等于某个位置，或在它下面）。
+/// 还不存在的路径按 `real_path` 的规范化结果判，用来在**建目录之前**就拦住越界。
 fn in_place(cfg: &Config, path: &Path) -> bool {
-    let Ok(real) = path.canonicalize() else {
+    let Some(real) = real_path(path) else {
         return false;
     };
     // 两边都规范化 + 按分段比较：符号链接逃逸、`/vol11` 冒充 `/vol1` 都被挡住。
@@ -3299,7 +3397,7 @@ fn mcp_tools() -> Value {
 }
 
 /// 执行一个工具。返回给模型看的文字；失败也走文字，由外层标 isError。
-async fn mcp_call(cfg: &Config, name: &str, args: &Value) -> Result<String, String> {
+async fn mcp_call(cfg: &Config, name: &str, args: &Value, who: &Identity) -> Result<String, String> {
     match name {
         "mdm_list_downloads" => {
             let cmd = json!({ "query": "list" });
@@ -3395,6 +3493,14 @@ async fn mcp_call(cfg: &Config, name: &str, args: &Value) -> Result<String, Stri
                 "mdm_remove_download" => "remove",
                 _ => "delete",
             };
+            // 与 /api/cmd 同一条规矩：删除/移除只给管理员。MCP 走网关时同样带着
+            // 身份头，非管理员登录用户不能让模型替他删任务；身份头缺失仍放行
+            // （与 admin_only 一致，远程端口与 --tcp 本来就没有身份头）。
+            if matches!(action, "delete" | "remove") && who.admin == Some(false) {
+                let what = if action == "delete" { "删除任务" } else { "移除任务" };
+                log(&format!("拒绝 {what}（MCP） 用户={}（不是管理员）", who.label()));
+                return Err("只有管理员能删除任务".into());
+            }
             let ids = ids_arg(args)?;
             let cmd = json!({ "action": action, "ids": ids });
             let answer = exec_engine_cmd(cfg, &cmd).await.map_err(cmd_err_text)?;
@@ -3499,7 +3605,7 @@ fn summarize_peers(id: i64, answer: &Value) -> String {
 }
 
 /// 处理一条 JSON-RPC 消息。返回 None 表示这是通知，不该有回应。
-async fn mcp_handle_one(cfg: &Config, msg: &Value) -> Option<Value> {
+async fn mcp_handle_one(cfg: &Config, msg: &Value, who: &Identity) -> Option<Value> {
     let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
     let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
 
@@ -3539,7 +3645,7 @@ async fn mcp_handle_one(cfg: &Config, msg: &Value) -> Option<Value> {
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            match mcp_call(cfg, name, &args).await {
+            match mcp_call(cfg, name, &args, who).await {
                 Ok(text) => json!({
                     "content": [{ "type": "text", "text": text }],
                     "isError": false
@@ -3557,7 +3663,12 @@ async fn mcp_handle_one(cfg: &Config, msg: &Value) -> Option<Value> {
 }
 
 /// MCP 的 HTTP 门。客户端要 JSON 给 JSON，要 SSE 就给一条 message 事件。
-async fn serve_mcp(req: Request<Incoming>, cfg: &Config, trusted: bool) -> Response<Full<Bytes>> {
+async fn serve_mcp(
+    req: Request<Incoming>,
+    cfg: &Config,
+    trusted: bool,
+    who: &Identity,
+) -> Response<Full<Bytes>> {
     // 先看授权再读 body：读 body 会把请求消化掉，之后取不到请求头。
     if !mcp_authed(&req, cfg, trusted) {
         let mut resp = json_response(
@@ -3594,7 +3705,7 @@ async fn serve_mcp(req: Request<Incoming>, cfg: &Config, trusted: bool) -> Respo
         // JSON-RPC 允许批量：逐条处理，通知不占位。
         let mut items = Vec::new();
         for one in batch {
-            if let Some(v) = mcp_handle_one(cfg, one).await {
+            if let Some(v) = mcp_handle_one(cfg, one, who).await {
                 items.push(v);
             }
         }
@@ -3606,7 +3717,7 @@ async fn serve_mcp(req: Request<Incoming>, cfg: &Config, trusted: bool) -> Respo
         }
         Value::Array(items)
     } else {
-        match mcp_handle_one(cfg, &body).await {
+        match mcp_handle_one(cfg, &body, who).await {
             Some(v) => v,
             // 全是通知：按规范回 202，不带内容。
             None => {
@@ -3728,7 +3839,7 @@ async fn handle(req: Request<Incoming>, cfg: Arc<Config>, trusted: bool) -> Resp
 
     // MCP 自带令牌认证，不走网页那套 Cookie，所以放在 require_auth 之后单独处理。
     if path == MCP_PATH {
-        return serve_mcp(req, &cfg, trusted).await;
+        return serve_mcp(req, &cfg, trusted, &who).await;
     }
 
     match path.as_str() {
@@ -4063,11 +4174,11 @@ async fn handle(req: Request<Incoming>, cfg: Arc<Config>, trusted: bool) -> Resp
 
             // 下载目录：给了就先确认"能用"再改，别让引擎下次起不来。
             let downloads = match req.get("downloads_dir").and_then(Value::as_str) {
-                Some(raw) => match prepare_downloads_dir(raw) {
+                Some(raw) => match prepare_downloads_dir(&cfg, raw) {
                     Ok(dir) => Some(dir.display().to_string()),
-                    Err(why) => return json_response(
+                    Err((why, kind)) => return json_response(
                         StatusCode::OK,
-                        json!({ "ok": false, "error": why, "code": code::BAD_DOWNLOADS_DIR }),
+                        json!({ "ok": false, "error": why, "code": kind }),
                     ),
                 },
                 None => None,
@@ -4315,11 +4426,11 @@ async fn handle(req: Request<Incoming>, cfg: Arc<Config>, trusted: bool) -> Resp
                 Some(s) => s,
                 None => return bad("还没选保存位置".into()),
             };
-            let dir = match prepare_downloads_dir(raw) {
+            let dir = match prepare_downloads_dir(&cfg, raw) {
                 Ok(d) => d.display().to_string(),
-                Err(why) => return json_response(
+                Err((why, kind)) => return json_response(
                     StatusCode::OK,
-                    json!({ "ok": false, "error": why, "code": code::BAD_DOWNLOADS_DIR }),
+                    json!({ "ok": false, "error": why, "code": kind }),
                 ),
             };
             let patch = req
@@ -4412,7 +4523,7 @@ async fn handle(req: Request<Incoming>, cfg: Arc<Config>, trusted: bool) -> Resp
                 && for_engine.get("action").is_none()
                 && list_passthrough_ok()
             {
-                return match ask_raw_bytes(&cfg.data_dir, &for_engine).await {
+                return match ask_list_bytes(&cfg.data_dir, &for_engine).await {
                     Ok(raw) if raw.first() == Some(&b'{') => {
                         list_response(raw, client_ver, gzip_ok)
                     }

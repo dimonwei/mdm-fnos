@@ -55,7 +55,8 @@ for f in package.sh build-src.sh sync-to-wsl.sh build-publish.sh; do
     [ -f "$REPO/scripts/$f" ] && cp "$REPO/scripts/$f" "$PUB/scripts/$f"
 done
 cp "$REPO/scripts/build/"*.sh "$PUB/scripts/build/" 2>/dev/null
-for f in use_local_deps.py fix-libs.sh mkchecksum.py musl-linker.sh compat.c make-badges.py; do
+for f in use_local_deps.py fix-libs.sh mkchecksum.py musl-linker.sh compat.c make-badges.py \
+         css-legacy-fallback.mjs oklch-to-hex.py; do
     [ -f "$REPO/scripts/tool/$f" ] && cp "$REPO/scripts/tool/$f" "$PUB/scripts/tool/$f"
 done
 
