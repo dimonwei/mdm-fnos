@@ -75,7 +75,7 @@ done
 echo "[5/6] 上游源码（原样嵌入，不解开重压）+ 引擎侧的移植补丁"
 mkdir -p "$STAGE/upstream"
 cp "$UPSTREAM" "$STAGE/upstream/misterdownloadmanager-main.tar.gz"
-# 引擎不是上游原样编的：打的是 patches/engine/ 里那三个补丁。
+# 引擎不是上游原样编的：打的是 patches/engine/ 里那四个补丁。
 # 补丁属于「完整的对应源码」，缺了它，拿包的人编不出与安装包里一致的引擎。
 if [ -d "$REPO/patches/engine" ]; then
     mkdir -p "$STAGE/patches"
@@ -101,14 +101,14 @@ cat > "$STAGE/README-SOURCE.md" <<EOF
 | \`packaging/\` | 应用包骨架：\`manifest\`、启动停止脚本、网关配置、图标 |
 | \`scripts/\` | 构建脚本：编桥、同步构建树、打包签名、出这份源码包 |
 | \`tests/\` | 打包自检脚本（\`verify-fpk.sh\`） |
-| \`patches/engine/\` | 引擎相对上游的三处改动（补丁形式）。**安装包里的引擎就是打过它之后编的** |
+| \`patches/engine/\` | 引擎相对上游的四处改动（补丁形式）。**安装包里的引擎就是打过它之后编的** |
 | \`upstream/\` | 上游 Mister 下载管理器的完整源码（原样压缩包，未改动） |
 | \`LICENSE\` | GPL-3.0 全文 |
 
 ## 怎么把它变成可运行的程序
 
 1. 解出 \`upstream/misterdownloadmanager-main.tar.gz\`，依次打上 \`patches/engine/\` 里的
-   三个补丁（补丁怎么打、每个补丁改了什么，见 \`patches/engine/README.md\`），
+   四个补丁（补丁怎么打、每个补丁改了什么，见 \`patches/engine/README.md\`），
    再按上游自己的 README 编出引擎本体；
 2. 进 \`fnos-bridge/\`，\`cargo build --release\`；
 3. 进 \`frontend/\`，\`npm ci && npm run build\`；
@@ -119,7 +119,7 @@ cat > "$STAGE/README-SOURCE.md" <<EOF
 引擎与中间层依赖的 crate、界面依赖的 npm 包，都是**未改动的上游发布版**，
 版本分别在 \`upstream/\` 里的 \`Cargo.lock\`、\`fnos-bridge/Cargo.lock\`、
 \`frontend/package-lock.json\` 中钉死，可照版本号从 crates.io、npm、GitHub 取回。
-移植过程对引擎的改动一共三个文件，全部以补丁形式放在 \`patches/engine/\`，
+移植过程对引擎的改动一共五个文件，全部以补丁形式放在 \`patches/engine/\`，
 改了什么、为什么改都写在里面的 README 中，没有任何删改上游逻辑的改动。
 
 ## 许可

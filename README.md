@@ -7,7 +7,7 @@
 <p align="center">飞牛 NAS 上的原生下载应用。装完点开就能下，不用容器，不用记端口。</p>
 
 <p align="center">
-  <img src="assets/badge-version.svg" alt="版本 1.6.21">
+  <img src="assets/badge-version.svg" alt="版本 1.6.22">
   <img src="assets/badge-license.svg" alt="许可证 GPL-3.0">
   <img src="assets/badge-platform.svg" alt="平台 飞牛 x86">
   <img src="assets/badge-engine.svg" alt="引擎 Rust">
@@ -52,7 +52,7 @@
 
 ## 安装
 
-1. 到 [Releases](releases) 下载 `mdm-1.6.21-signed.fpk`
+1. 到 [Releases](releases) 下载 `mdm-1.6.22-signed.fpk`
 2. 飞牛「应用中心 → 手动安装」，选这个文件
 3. 装完点开，就是上面那个界面
 

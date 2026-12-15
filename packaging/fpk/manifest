@@ -1,5 +1,5 @@
 appname               = cn.dimonvic.mdm
-version               = 1.6.21
+version               = 1.6.22
 display_name          = MDM下载器
 desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
 platform              = x86
@@ -17,4 +17,4 @@ desktop_applaunchname = cn.dimonvic.mdm.Application
 ctl_stop              = true
 checkport             = false
 
-changelog             = 下载列表的「速度」「剩余时间」两列不再被折成两行：按实测放宽列宽并禁止折行；桌面自检补上「数据格必须单行且放得下」一条。
+changelog             = 删除任务勾选「同时删除已下载的文件」后文件却还在：飞牛的用户目录是独立 btrfs 子卷，引擎误判可进回收站，跨设备移动失败后按规则原地保留；现按设备号判定，这类文件直接彻底删除，失败也会记日志。
