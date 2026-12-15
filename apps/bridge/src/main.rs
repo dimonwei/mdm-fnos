@@ -90,6 +90,10 @@ fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let seeding = args.iter().any(|a| a == "--seed");
+    // 给启动脚本用：把用户选过的下载目录打到 stdout（没有就什么都不打）。
+    // 应用升级或 NAS 重启后由脚本重新拉起引擎，得回到用户选的位置，
+    // 不能退回共享目录/应用目录——接口显示的却还是用户选的那个，成两张皮。
+    let printing = args.iter().any(|a| a == "--print-downloads");
     let rt = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
@@ -98,13 +102,20 @@ fn main() -> ExitCode {
         }
     };
 
-    let cfg = match Config::load(&args, !seeding) {
+    let cfg = match Config::load(&args, !(seeding || printing)) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
             return ExitCode::FAILURE;
         }
     };
+
+    if printing {
+        if let Some(dir) = read_ui_cfg(&cfg.data_dir).downloads_dir {
+            println!("{dir}");
+        }
+        return ExitCode::SUCCESS;
+    }
 
     // 只改设置：放在引擎启动之前跑，避免和引擎抢着写列表文件。
     if seeding {
@@ -693,11 +704,18 @@ fn write_ui_cfg(data_dir: &Path, cfg: &UiCfg) -> std::io::Result<()> {
     write_atomic(&path, &serde_json::to_vec_pretty(&body)?)
 }
 
-/// 现在生效的下载目录：桥里选的优先，其次启动脚本给的。
+/// 现在生效的下载目录：桥里选的那个（目录还在）优先，其次启动脚本给的。
+/// 和启动脚本 `downloads_dir()` 的判定保持一致：选过的目录不在了就退回默认，
+/// 不能界面显示一个位置、引擎实际下到另一个位置。
 fn downloads_now(cfg: &Config) -> String {
     read_ui_cfg(&cfg.data_dir)
         .downloads_dir
-        .or_else(|| std::env::var("MDM_DOWNLOADS").ok())
+        .filter(|d| Path::new(d).is_dir())
+        .or_else(|| {
+            std::env::var("MDM_DOWNLOADS")
+                .ok()
+                .filter(|d| !d.trim().is_empty())
+        })
         .unwrap_or_default()
 }
 

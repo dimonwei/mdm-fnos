@@ -104,11 +104,28 @@ fail() {
     return 1
 }
 
-# 下载文件落在哪。config/resource 里声明的共享目录，飞牛会通过 TRIM_DATA_SHARE_PATHS
-# 给出真实路径（冒号分隔，按声明顺序）。没有就退回应用自己的目录，宁可下到这儿，
-# 也不能因为"没有目录"就让下载失败。
+# 用户在初始化或设置里挑过的下载目录（中间层记在 fnos-ui.json 里）。
+# 应用升级或 NAS 重启后由本脚本重新拉起引擎：必须回到用户选的那个目录，
+# 否则会退回共享目录/应用目录，而界面显示的仍是用户选的位置，两边对不上。
+saved_downloads_dir() {
+    local d
+    [ -x "${BRIDGE}" ] || return 1
+    d=$("${BRIDGE}" --print-downloads --data "${DATA_DIR}" 2>/dev/null | head -n 1)
+    [ -n "${d}" ] && [ -d "${d}" ] || return 1
+    printf '%s' "${d}"
+}
+
+# 下载文件落在哪，优先级：用户选过的（还在）→ config/resource 声明的共享目录
+# （飞牛通过 TRIM_DATA_SHARE_PATHS 给出真实路径，冒号分隔，按声明顺序）→
+# 应用自己的目录。宁可下到应用目录，也不能因为"没有目录"就让下载失败。
 downloads_dir() {
-    local path="${TRIM_DATA_SHARE_PATHS:-}"
+    local saved path
+    saved=$(saved_downloads_dir 2>/dev/null || true)
+    if [ -n "${saved}" ]; then
+        printf '%s' "${saved}"
+        return
+    fi
+    path="${TRIM_DATA_SHARE_PATHS:-}"
     path="${path%%:*}"
     if [ -n "${path}" ] && [ -d "${path}" ]; then
         printf '%s' "${path}"

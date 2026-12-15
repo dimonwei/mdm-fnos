@@ -1,5 +1,5 @@
 appname               = cn.dimonvic.mdm
-version               = 1.6.18
+version               = 1.6.19
 display_name          = MDM下载器
 desc                  = 完全免费、无内购无广告。支持 HTTP/HTTPS、磁力链接与种子文件下载；内置队列调度、分类归档与实时速度显示，可设置全局限速与代理；局域网内用浏览器远程访问时需要密码；自带 MCP 服务，AI 客户端可直接管理下载。
 platform              = x86
@@ -17,4 +17,4 @@ desktop_applaunchname = cn.dimonvic.mdm.Application
 ctl_stop              = true
 checkport             = false
 
-changelog             = 这一版把下载引擎升到了上游 Mister 下载管理器的 0.6.0 正式版：种子可以给文件排优先级、设单任务分享率上限、开协议加密、自己改 tracker 列表、监视文件夹里的种子文件、在种子里搜文件；新增镜像源与站点规则，并带来一批下载稳定性修复。界面与用法不变，原有的种子、磁力、HTTP/HTTPS 下载照旧。
+changelog             = 修好「选过的下载目录在应用重启后失效」：应用升级或 NAS 重启会重新拉起引擎，上一版没读回你在初始化/设置里挑的目录，会退回应用自己的目录，界面显示的却还是你选的位置。现在重启后仍按你选的目录下载。
