@@ -9,7 +9,7 @@ git-fetch-with-cli = true
 
 [source."https://github.com/anefzaoui/rqbit.git"]
 git = "https://github.com/anefzaoui/rqbit.git"
-rev = "ce99e75b75a9d03cf4eca2ff58c58f33e7af969f"
+rev = "088b5c987a2ded11c0141cbe806e570d11e90c4f"
 replace-with = "vendored-rqbit"
 
 [source.vendored-rqbit]
@@ -33,19 +33,35 @@ directory = "/root/build/gitdeps/craft-libs"
 
 [source."https://github.com/anefzaoui/egui.git"]
 git = "https://github.com/anefzaoui/egui.git"
-rev = "a85363f7280e384541454fc2ffc4294f9f76e386"
+rev = "719d7c0cdcc5f48b8526aa2302d19bd5cb186f53"
 replace-with = "vendored-egui"
 
 [source.vendored-egui]
 directory = "/root/build/gitdeps/egui"
 
-[source."https://github.com/storytold/winit.git"]
-git = "https://github.com/storytold/winit.git"
-rev = "a517b3846ee8457d84ee4975110bfda6797c44dc"
+[source."https://github.com/anefzaoui/winit.git"]
+git = "https://github.com/anefzaoui/winit.git"
+rev = "1743232236b0f92a95b87f016f59385e64690e71"
 replace-with = "vendored-winit"
 
 [source.vendored-winit]
 directory = "/root/build/gitdeps/winit"
+
+[source."windows-link-0.2.1"]
+git = "https://github.com/anefzaoui/windows-link.git"
+rev = "e2d5bea2b4d391d0a430a4fd69c07441c6535126"
+replace-with = "vendored-winlink-0201"
+
+[source.vendored-winlink-0201]
+directory = "/root/build/gitdeps/windows-link-0.2.1"
+
+[source."windows-link-0.101.0"]
+git = "https://github.com/anefzaoui/windows-link.git"
+rev = "0897c4e949e92f18c1419238f69b33a4b3250190"
+replace-with = "vendored-winlink-0101"
+
+[source.vendored-winlink-0101]
+directory = "/root/build/gitdeps/windows-link-0.101.0"
 
 [source."https://github.com/anefzaoui/wgpu.git"]
 git = "https://github.com/anefzaoui/wgpu.git"
